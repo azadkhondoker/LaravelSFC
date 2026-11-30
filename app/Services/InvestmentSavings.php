@@ -7,12 +7,16 @@ use App\Models\LandInvestment;
 use App\Models\LandSale;
 use App\Models\Loan;
 use App\Models\OtherInvestment;
+use App\Models\Withdrawal;
 
 class InvestmentSavings
 {
     public function rawSavings(): int
     {
-        return $this->toMinorUnits((string) Installment::sum('amount'));
+        $deposits = $this->toMinorUnits((string) Installment::sum('amount'));
+        $withdrawals = $this->toMinorUnits((string) Withdrawal::where('status', Withdrawal::APPROVED)->sum('amount'));
+
+        return $deposits - $withdrawals;
     }
 
     public function investedAmount(): int

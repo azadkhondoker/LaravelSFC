@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FinancialEntry;
+use App\Models\Installment;
 use App\Models\LandSale;
 use App\Models\LoanPayment;
 use App\Models\Member;
@@ -15,8 +16,12 @@ class FinancialEntryController extends Controller
 {
     public function index(Request $request, FinancialSummary $financialSummary)
     {
+        if ($request->query('type') === 'expense') {
+            return redirect()->route('expenses.index');
+        }
+
         $validated = $request->validate([
-            'type' => ['nullable', Rule::in(['profit', 'interest', 'loss', 'expense'])],
+            'type' => ['nullable', Rule::in(['profit', 'interest', 'fine', 'loss'])],
             'month' => ['nullable', 'integer', 'between:1,12'],
             'year' => ['nullable', 'integer', 'min:1900', 'max:'.now()->year],
         ]);
@@ -39,7 +44,49 @@ class FinancialEntryController extends Controller
                         'details' => $payment->loan?->client?->name
                             ?? $payment->loan?->member?->name
                             ?? 'Client not recorded',
+                        'profile_name' => $payment->loan?->client?->name
+                            ?? $payment->loan?->member?->name
+                            ?? null,
+                        'profile_code' => null,
+                        'profile_url' => null,
                     ]);
+            } elseif ($type === 'fine') {
+                $records = FinancialEntry::query()
+                    ->with('member')
+                    ->where('entry_type', 'fine')
+                    ->get()
+                    ->map(fn (FinancialEntry $entry) => [
+                        'id' => 'entry-'.$entry->id,
+                        'date' => $entry->entry_date,
+                        'amount' => (float) $entry->amount,
+                        'details' => $entry->note,
+                        'profile_name' => $entry->member?->name,
+                        'profile_code' => $entry->member?->member_code,
+                        'profile_url' => $entry->member && ! $entry->member->trashed()
+                            ? route('members.show', $entry->member)
+                            : null,
+                    ]);
+
+                $installmentFines = Installment::query()
+                    ->where('fine_amount', '>', 0)
+                    ->get()
+                    ->map(function (Installment $installment) {
+                        $member = Member::withTrashed()->find($installment->member_id);
+
+                        return [
+                            'id' => 'installment-'.$installment->id,
+                            'date' => $installment->paid_at,
+                            'amount' => (float) $installment->fine_amount,
+                            'details' => 'Overdue installment fine',
+                            'profile_name' => $member?->name,
+                            'profile_code' => $member?->member_code,
+                            'profile_url' => $member && ! $member->trashed()
+                                ? route('members.show', $member)
+                                : null,
+                        ];
+                    });
+
+                $records = $records->concat($installmentFines);
             } else {
                 $records = FinancialEntry::query()
                     ->with('member')
@@ -49,7 +96,12 @@ class FinancialEntryController extends Controller
                         'id' => $entry->id,
                         'date' => $entry->entry_date,
                         'amount' => (float) $entry->amount,
-                        'details' => $entry->note.($entry->member ? ' — '.$entry->member->name : ''),
+                        'details' => $entry->note,
+                        'profile_name' => $entry->member?->name,
+                        'profile_code' => $entry->member?->member_code,
+                        'profile_url' => $entry->member && ! $entry->member->trashed()
+                            ? route('members.show', $entry->member)
+                            : null,
                     ]);
 
                 if ($type === 'profit') {
@@ -60,6 +112,9 @@ class FinancialEntryController extends Controller
                             'amount' => $financialSummary->landSaleProfitFor($sale) / 100,
                             'details' => 'Land sale: '.($sale->land?->name ?? 'Land')
                                 .($sale->buyer_name ? ' — '.$sale->buyer_name : ''),
+                            'profile_name' => null,
+                            'profile_code' => null,
+                            'profile_url' => null,
                         ])
                         ->filter(fn (array $record) => $record['amount'] != 0);
 
@@ -102,16 +157,19 @@ class FinancialEntryController extends Controller
             ));
         }
 
-        $entries = FinancialEntry::with('member')->latest('entry_date')->latest('id')->paginate(15);
-        $members = Member::withTrashed()->orderBy('name')->get();
+        $entries = FinancialEntry::with('member')
+            ->where('entry_type', '!=', 'expense')
+            ->latest('entry_date')
+            ->latest('id')
+            ->paginate(15);
 
-        return view('investements.financial-entries.index', compact('entries', 'members'));
+        return view('investements.financial-entries.index', compact('entries'));
     }
 
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'entry_type' => ['required', Rule::in(['profit', 'loss', 'expense', 'fine'])],
+            'entry_type' => ['required', Rule::in(['profit', 'loss', 'fine'])],
             'member_id' => ['nullable', 'integer', Rule::exists('members', 'id')],
             'amount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'entry_date' => ['required', 'date'],
@@ -125,6 +183,7 @@ class FinancialEntryController extends Controller
 
     public function destroy(FinancialEntry $entry)
     {
+        abort_unless($entry->entry_type !== 'expense', 404);
         $entry->delete();
 
         return redirect()->route('investments.financial-entries.index')->with('success', 'Financial entry deleted successfully.');

@@ -5,7 +5,7 @@
     <div class="member-page-header">
         <div>
             <h1>{{ $member->name }}</h1>
-            <p>Member profile and installment deposit history.</p>
+            <p>Member profile, deposit history, and withdrawal history.</p>
         </div>
         <a href="{{ route('installments.index') }}" class="btn btn-light border">
             <i class="ti-arrow-left me-1" aria-hidden="true"></i> Back to installments
@@ -43,6 +43,14 @@
         <div class="card installment-summary-card">
             <span class="installment-summary-label">Total deposited</span>
             <strong>{{ number_format((float) ($member->installments_sum_amount ?? 0), 2) }}</strong>
+        </div>
+        <div class="card installment-summary-card">
+            <span class="installment-summary-label">Current savings</span>
+            <strong>{{ number_format((float) $currentSavings, 2) }}</strong>
+        </div>
+        <div class="card installment-summary-card">
+            <span class="installment-summary-label">Total withdrawn</span>
+            <strong>{{ number_format((float) $totalWithdrawn, 2) }}</strong>
         </div>
     </div>
 
@@ -110,13 +118,15 @@
                             <small class="form-text">The fixed amount recorded for each month.</small>
                         </div>
                         <div class="member-field">
-                            <label for="total_amount">Total amount <span class="text-danger">*</span></label>
+                            <label for="total_amount">Installment subtotal (before fine) <span class="text-danger">*</span></label>
                             <input
                                 id="total_amount"
                                 type="number"
                                 name="total_amount"
                                 value="{{ old('total_amount') }}"
                                 data-installment-amount="{{ $member->installment_amount }}"
+                                data-joining-date="{{ $member->joining_date->format('Y-m-d') }}"
+                                data-paid-dates="@json($paidDepositDates)"
                                 class="form-control @error('total_amount') is-invalid @enderror"
                                 step="any"
                                 inputmode="decimal"
@@ -169,7 +179,7 @@
                         </div>
                     </div>
                     <div class="form-text installment-total-preview" id="installment-total-preview" aria-live="polite">
-                        The total must be an exact multiple of the monthly installment amount.
+                        Enter the installment subtotal before fine. A 2% fine is automatically added for each installment paid after its due date.
                     </div>
                     <div class="member-form-footer">
                         <button type="submit" class="btn btn-primary">
@@ -180,6 +190,68 @@
             </div>
         </div>
     @endif
+
+    <div class="card members-card installment-member-card">
+        <div class="card-header">
+            <div>
+                <h2>Withdrawal history</h2>
+                <small class="text-muted">{{ $withdrawals->total() }} {{ \Illuminate\Support\Str::plural('request', $withdrawals->total()) }}</small>
+            </div>
+        </div>
+        <div class="table-responsive">
+            <table class="table members-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Withdrawal date</th>
+                        <th scope="col" class="text-end">Amount</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Reason / admin note</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($withdrawals as $withdrawal)
+                        <tr>
+                            <td>{{ $withdrawal->withdrawal_date->format('M d, Y') }}</td>
+                            <td class="text-end">{{ number_format((float) $withdrawal->amount, 2) }}</td>
+                            <td>
+                                @php
+                                    $withdrawalStatusClass = match ($withdrawal->status) {
+                                        'approved' => 'bg-success',
+                                        'rejected' => 'bg-danger',
+                                        default => 'bg-warning text-dark',
+                                    };
+                                @endphp
+                                <span class="badge {{ $withdrawalStatusClass }}">{{ ucfirst($withdrawal->status) }}</span>
+                            </td>
+                            <td>
+                                @if ($withdrawal->reason)
+                                    <div>{{ $withdrawal->reason }}</div>
+                                @endif
+                                @if ($withdrawal->admin_note)
+                                    <small class="text-muted">Admin: {{ $withdrawal->admin_note }}</small>
+                                @endif
+                                @if (!$withdrawal->reason && !$withdrawal->admin_note)
+                                    <span class="text-muted">—</span>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="4" class="members-empty">
+                                <strong>No withdrawals recorded</strong>
+                                <span class="text-muted">Withdrawal amount, date, and status will appear here.</span>
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        @if ($withdrawals->hasPages())
+            <div class="members-pagination">
+                {{ $withdrawals->links('pagination::bootstrap-5') }}
+            </div>
+        @endif
+    </div>
 
     <div class="card members-card installment-member-card">
         <div class="card-header">
@@ -266,6 +338,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         const form = document.querySelector('form[action*="/installments"]');
         const totalInput = form ? form.querySelector('[name="total_amount"]') : null;
+        const paidAtInput = form ? form.querySelector('[name="paid_at"]') : null;
         const preview = document.getElementById('installment-total-preview');
         const errorModalElement = document.getElementById('installment-amount-error');
         const errorMessage = document.getElementById('installment-amount-error-message');
@@ -277,6 +350,36 @@
 
         if (form && totalInput) {
             const monthlyAmountCents = Math.round(Number(totalInput.dataset.installmentAmount) * 100);
+            const joiningDateParts = totalInput.dataset.joiningDate.split('-').map(Number);
+            const paidDates = new Set(JSON.parse(totalInput.dataset.paidDates));
+
+            function overdueInstallmentCount(count, paidAt) {
+                let overdueCount = 0;
+                let monthOffset = 0;
+
+                while (overdueCount < count) {
+                    const monthIndex = joiningDateParts[1] - 1 + monthOffset;
+                    const year = joiningDateParts[0] + Math.floor(monthIndex / 12);
+                    const month = monthIndex % 12;
+                    const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+                    const day = Math.min(joiningDateParts[2], lastDay);
+                    const dueDate = [
+                        year,
+                        String(month + 1).padStart(2, '0'),
+                        String(day).padStart(2, '0')
+                    ].join('-');
+
+                    if (dueDate >= paidAt) {
+                        break;
+                    }
+                    if (!paidDates.has(dueDate)) {
+                        overdueCount++;
+                    }
+                    monthOffset++;
+                }
+
+                return overdueCount;
+            }
 
             function installmentCount() {
                 if (!totalInput.value) {
@@ -294,13 +397,29 @@
                 return totalAmountCents / monthlyAmountCents;
             }
 
-            totalInput.addEventListener('input', function () {
+            function updatePreview() {
                 const count = installmentCount();
-                preview.textContent = count
-                    ? 'This payment will cover ' + count + ' monthly installment(s).'
-                    : 'The total must be an exact multiple of '
+                if (!count) {
+                    preview.textContent = 'The subtotal must be an exact multiple of '
                         + (monthlyAmountCents / 100).toFixed(2) + '.';
-            });
+                    return;
+                }
+
+                const paidAt = paidAtInput.value;
+                const overdueCount = paidAt
+                    ? overdueInstallmentCount(count, paidAt)
+                    : 0;
+                const finePerInstallmentCents = Math.floor((monthlyAmountCents * 2 + 50) / 100);
+                const fineCents = overdueCount * finePerInstallmentCents;
+                const subtotalCents = count * monthlyAmountCents;
+                const totalCents = subtotalCents + fineCents;
+                preview.textContent = 'This payment covers ' + count + ' installment(s). Overdue fine: '
+                    + (fineCents / 100).toFixed(2) + '. Total payable: ' + (totalCents / 100).toFixed(2) + '.';
+            }
+
+            totalInput.addEventListener('input', updatePreview);
+            paidAtInput.addEventListener('input', updatePreview);
+            updatePreview();
 
             form.addEventListener('submit', function (event) {
                 const count = installmentCount();

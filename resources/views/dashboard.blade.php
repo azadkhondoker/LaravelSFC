@@ -27,9 +27,9 @@
         <a href="{{ route('savings.index') }}" class="card dashboard-stat-card">
             <span class="dashboard-stat-icon dashboard-stat-icon-purple"><i class="ti-wallet" aria-hidden="true"></i></span>
             <span class="dashboard-stat-copy">
-                <span class="dashboard-stat-label">Savings deposits</span>
+                <span class="dashboard-stat-label">Savings after withdrawals</span>
                 <strong>{{ number_format($financialTotals['savings'] / 100, 2) }}</strong>
-                <small>All recorded deposits</small>
+                <small>Deposits less approved withdrawals</small>
             </span>
         </a>
         <a href="{{ route('savings.index') }}" class="card dashboard-stat-card">
@@ -104,7 +104,7 @@
                 <small>Collected loan interest</small>
             </span>
         </a>
-        <a href="{{ route('investments.financial-entries.index') }}" class="card dashboard-stat-card">
+        <a href="{{ route('investments.financial-entries.index', ['type' => 'fine']) }}" class="card dashboard-stat-card">
             <span class="dashboard-stat-icon dashboard-stat-icon-amber"><i class="ti-alert" aria-hidden="true"></i></span>
             <span class="dashboard-stat-copy">
                 <span class="dashboard-stat-label">Fines</span>
@@ -120,7 +120,7 @@
                 <small>Recorded losses</small>
             </span>
         </a>
-        <a href="{{ route('investments.financial-entries.index', ['type' => 'expense']) }}" class="card dashboard-stat-card">
+        <a href="{{ route('expenses.index') }}" class="card dashboard-stat-card">
             <span class="dashboard-stat-icon dashboard-stat-icon-amber"><i class="ti-receipt" aria-hidden="true"></i></span>
             <span class="dashboard-stat-copy">
                 <span class="dashboard-stat-label">Expenses</span>
@@ -133,7 +133,7 @@
             <span class="dashboard-stat-copy">
                 <span class="dashboard-stat-label">Adjusted total funds</span>
                 <strong>{{ number_format($financialTotals['total'] / 100, 2) }}</strong>
-                <small>Savings + profit + interest + fines − losses − expenses</small>
+                <small>Savings after withdrawals + profit + interest + fines − losses − expenses</small>
             </span>
         </a>
         </div>

@@ -30,11 +30,6 @@
                 <div class="card-body"><h5>Loan clients</h5><p class="mb-1">Register non-members before enrollment</p><strong>Manage clients</strong></div>
             </a>
         </div>
-        <div class="col-md-6 col-xl-3">
-            <a href="{{ route('investments.financial-entries.index') }}" class="card text-decoration-none h-100">
-                <div class="card-body"><h5>Profit, loss &amp; expenses</h5><p class="mb-1">Record other profit, loss, expenses and fines</p><strong>Manage accounts</strong></div>
-            </a>
-        </div>
     </div>
 </div>
 @endsection

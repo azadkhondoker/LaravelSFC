@@ -10,6 +10,7 @@ class Installment extends Model
     protected $fillable = [
         'member_id',
         'amount',
+        'fine_amount',
         'deposit_date',
         'paid_at',
         'note',
@@ -20,6 +21,7 @@ class Installment extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'fine_amount' => 'decimal:2',
             'deposit_date' => 'date',
             'paid_at' => 'date',
         ];

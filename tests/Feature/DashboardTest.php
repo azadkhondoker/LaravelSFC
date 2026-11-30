@@ -109,7 +109,6 @@ class DashboardTest extends TestCase
             ['profit', '100.00', 'Other profit'],
             ['fine', '50.00', 'Membership fine'],
             ['loss', '30.00', 'Investment loss'],
-            ['expense', '20.00', 'Office expense'],
         ] as [$type, $amount, $note]) {
             $this->post(route('investments.financial-entries.store'), [
                 'entry_type' => $type,
@@ -119,6 +118,11 @@ class DashboardTest extends TestCase
                 'note' => $note,
             ])->assertRedirect(route('investments.financial-entries.index'));
         }
+        $this->post(route('expenses.store'), [
+            'amount' => '20.00',
+            'entry_date' => now()->toDateString(),
+            'note' => 'Office expense',
+        ])->assertRedirect(route('expenses.index'));
 
         $this->get(route('dashboard'))
             ->assertOk()
@@ -138,7 +142,7 @@ class DashboardTest extends TestCase
             ->assertSee('Loans with collateral')
             ->assertSee('Land sale proceeds')
             ->assertSee('700.00')
-            ->assertSee('Savings deposits')
+            ->assertSee('Savings after withdrawals')
             ->assertSee('Profit')
             ->assertSee('550.00')
             ->assertSee('Interest income')
@@ -149,12 +153,16 @@ class DashboardTest extends TestCase
             ->assertSee('1,810.00');
 
         $dashboardHtml = $this->get(route('dashboard'))->assertOk()->getContent();
-        foreach (['profit', 'interest', 'loss', 'expense'] as $type) {
+        foreach (['profit', 'interest', 'fine', 'loss'] as $type) {
             $this->assertStringContainsString(
                 'href="'.route('investments.financial-entries.index', ['type' => $type]).'" class="card dashboard-stat-card"',
                 $dashboardHtml
             );
         }
+        $this->assertStringContainsString(
+            'href="'.route('expenses.index').'" class="card dashboard-stat-card"',
+            $dashboardHtml
+        );
 
         $pastDate = now()->subDay()->toDateString();
         $this->post(route('investments.financial-entries.store'), [
@@ -206,6 +214,15 @@ class DashboardTest extends TestCase
             ->assertSee('Active saver')
             ->assertDontSee('Add financial entry');
 
+        $this->get(route('investments.financial-entries.index', ['type' => 'fine']))
+            ->assertOk()
+            ->assertSee('Fine history')
+            ->assertSee('Active saver')
+            ->assertSee('M-')
+            ->assertSee('Membership fine')
+            ->assertSee('Monthly total')
+            ->assertDontSee('Add financial entry');
+
         $this->get(route('investments.financial-entries.index', ['type' => 'loss']))
             ->assertOk()
             ->assertSee('Loss history')
@@ -214,12 +231,13 @@ class DashboardTest extends TestCase
             ->assertSee('Investment loss')
             ->assertDontSee('Add financial entry');
 
-        $this->get(route('investments.financial-entries.index', ['type' => 'expense']))
+        $this->get(route('expenses.index'))
             ->assertOk()
-            ->assertSee('Expense history')
+            ->assertSee('Total expenses')
             ->assertSee('20.00')
-            ->assertSee('Monthly total')
-            ->assertDontSee('Add financial entry');
+            ->assertSee('Office expense')
+            ->assertSee('Edit')
+            ->assertSee('Delete');
     }
 
     public function test_dashboard_hides_member_and_savings_data_without_permission(): void

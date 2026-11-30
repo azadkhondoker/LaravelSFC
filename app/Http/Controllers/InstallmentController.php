@@ -7,6 +7,7 @@ use App\Models\InstallmentPayment;
 use App\Services\InstallmentSchedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 
 class InstallmentController extends Controller
@@ -69,11 +70,26 @@ class InstallmentController extends Controller
 
             $installmentCount = intdiv($totalAmountCents, $monthlyAmountCents);
             $dueDates = $schedule->nextDueDates($lockedMember, $installmentCount);
+            $paidAt = Carbon::parse($data['paid_at'])->startOfDay();
+            $finePerInstallmentCents = intdiv(($monthlyAmountCents * 2) + 50, 100);
+            $fineAmounts = array_map(
+                fn (Carbon $dueDate) => $dueDate->lt($paidAt) ? $finePerInstallmentCents : 0,
+                $dueDates,
+            );
+            $fineTotalCents = array_sum($fineAmounts);
+            $totalPaidCents = $totalAmountCents + $fineTotalCents;
+
+            if ($totalPaidCents > 999999999999) {
+                throw ValidationException::withMessages([
+                    'total_amount' => 'The total payment including overdue fines exceeds the maximum allowed amount.',
+                ]);
+            }
 
             $payment = $lockedMember->installmentPayments()->create([
-                'total_amount' => $this->fromMinorUnits($totalAmountCents),
+                'total_amount' => $this->fromMinorUnits($totalPaidCents),
                 'installment_amount' => $lockedMember->installment_amount,
                 'installments_count' => $installmentCount,
+                'fine_amount' => $this->fromMinorUnits($fineTotalCents),
                 'paid_at' => $data['paid_at'],
                 'note' => $data['note'] ?? null,
             ]);
@@ -86,14 +102,16 @@ class InstallmentController extends Controller
             $payment->save();
 
             $payment->installments()->createMany(array_map(
-                fn ($dueDate) => [
+                fn ($dueDate, $fineAmount) => [
                     'member_id' => $lockedMember->id,
                     'amount' => $lockedMember->installment_amount,
+                    'fine_amount' => $this->fromMinorUnits($fineAmount),
                     'deposit_date' => $dueDate,
                     'paid_at' => $data['paid_at'],
                     'note' => $data['note'] ?? null,
                 ],
                 $dueDates,
+                $fineAmounts,
             ));
 
             return $payment;

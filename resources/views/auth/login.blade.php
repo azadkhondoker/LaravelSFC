@@ -62,6 +62,9 @@
                                         {{ __('Forgot Your Password?') }}
                                     </a>
                                 @endif
+                                <a class="btn btn-link" href="{{ route('member.login') }}">
+                                    Member dashboard
+                                </a>
                             </div>
                         </div>
                     </form>

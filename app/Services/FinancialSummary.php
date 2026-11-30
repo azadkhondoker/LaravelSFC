@@ -6,6 +6,7 @@ use App\Models\FinancialEntry;
 use App\Models\Installment;
 use App\Models\LandSale;
 use App\Models\LoanPayment;
+use App\Models\Withdrawal;
 
 class FinancialSummary
 {
@@ -20,11 +21,13 @@ class FinancialSummary
      */
     public function totals(): array
     {
-        $savings = $this->amounts->toMinorUnits((string) Installment::sum('amount'));
+        $savings = $this->amounts->toMinorUnits((string) Installment::sum('amount'))
+            - $this->amounts->toMinorUnits((string) Withdrawal::where('status', Withdrawal::APPROVED)->sum('amount'));
         $interest = $this->amounts->toMinorUnits((string) LoanPayment::sum('interest'));
         $otherProfit = $this->amounts->toMinorUnits((string) FinancialEntry::where('entry_type', 'profit')->sum('amount'));
         $profit = $this->landSaleProfit() + $otherProfit;
-        $fine = $this->amounts->toMinorUnits((string) FinancialEntry::where('entry_type', 'fine')->sum('amount'));
+        $fine = $this->amounts->toMinorUnits((string) FinancialEntry::where('entry_type', 'fine')->sum('amount'))
+            + $this->amounts->toMinorUnits((string) Installment::sum('fine_amount'));
         $loss = $this->amounts->toMinorUnits((string) FinancialEntry::where('entry_type', 'loss')->sum('amount'));
         $expense = $this->amounts->toMinorUnits((string) FinancialEntry::where('entry_type', 'expense')->sum('amount'));
 

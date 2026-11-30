@@ -13,6 +13,8 @@ class FinancialEntry extends Model
         'amount',
         'entry_date',
         'note',
+        'receipt_path',
+        'receipt_name',
     ];
 
     protected function casts(): array

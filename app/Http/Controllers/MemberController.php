@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\MemberRequest;
 use App\Models\Member;
 use App\Services\InstallmentSchedule;
+use App\Services\WithdrawService;
 use Illuminate\Http\Request;
 
 
@@ -74,13 +75,18 @@ class MemberController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Member $member, InstallmentSchedule $schedule)
+    public function show(Member $member, InstallmentSchedule $schedule, WithdrawService $withdrawService)
     {
         $member->loadSum('installments', 'amount')
             ->loadCount('installments');
         $nextDueDate = $member->installment_amount !== null
             ? $schedule->nextDueDates($member, 1)[0]
             : null;
+        $paidDepositDates = $member->installments()
+            ->whereNotNull('deposit_date')
+            ->pluck('deposit_date')
+            ->map(fn ($date) => (string) $date)
+            ->all();
 
         $installments = $member->installments()
             ->orderByDesc('paid_at')
@@ -88,7 +94,22 @@ class MemberController extends Controller
             ->orderByDesc('id')
             ->paginate(10);
 
-        return view('members.show', compact('member', 'installments', 'nextDueDate'));
+        $withdrawals = $member->withdrawals()
+            ->orderByDesc('withdrawal_date')
+            ->orderByDesc('id')
+            ->paginate(10, ['*'], 'withdrawals_page');
+        $currentSavings = $withdrawService->balance($member->id);
+        $totalWithdrawn = $withdrawService->totalWithdrawn($member->id);
+
+        return view('members.show', compact(
+            'member',
+            'installments',
+            'nextDueDate',
+            'paidDepositDates',
+            'withdrawals',
+            'currentSavings',
+            'totalWithdrawn',
+        ));
     }
 
     /**

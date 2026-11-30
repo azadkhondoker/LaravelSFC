@@ -34,7 +34,7 @@
     <div class="card members-card">
         <div class="card-header">
             <div>
-                <h2>Member raw savings</h2>
+                <h2>Member savings balance</h2>
                 <small class="text-muted">{{ $members->total() }} {{ \Illuminate\Support\Str::plural('member', $members->total()) }}</small>
             </div>
             <form action="{{ route('savings.index') }}" method="GET" class="members-search" role="search">
@@ -63,7 +63,7 @@
                         <th scope="col">Member</th>
                         <th scope="col">Member status</th>
                         <th scope="col">Installments deposited</th>
-                        <th scope="col" class="text-end">Raw savings</th>
+                        <th scope="col" class="text-end">Current savings</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -84,7 +84,7 @@
                             </td>
                             <td>{{ number_format($member->installments_count) }}</td>
                             <td class="installment-total text-end">
-                                {{ number_format((float) ($member->installments_sum_amount ?? 0), 2) }}
+                                {{ number_format((float) $member->current_savings, 2) }}
                             </td>
                         </tr>
                     @empty

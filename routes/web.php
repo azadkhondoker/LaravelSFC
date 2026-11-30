@@ -11,13 +11,37 @@ use App\Http\Controllers\InvestmentController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\LandInvestmentController;
 use App\Http\Controllers\OtherInvestmentController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\WithdrawalController;
+use App\Http\Controllers\MemberPortalController;
+use App\Http\Controllers\LoanApplicationController;
 
 
+Route::get('member/login', [MemberPortalController::class, 'loginForm'])->name('member.login');
+Route::post('member/login', [MemberPortalController::class, 'login'])
+    ->middleware('throttle:5,1')
+    ->name('member.login.submit');
+Route::post('member/logout', [MemberPortalController::class, 'logout'])->name('member.logout');
+
+Route::prefix('member')->name('member.')->middleware('member.auth')->group(function () {
+    Route::get('/', [MemberPortalController::class, 'dashboard'])->name('dashboard');
+    Route::get('notices', [MemberPortalController::class, 'notices'])->name('notices');
+    Route::get('members', [MemberPortalController::class, 'members'])->name('members');
+    Route::get('withdrawals', [MemberPortalController::class, 'withdrawals'])->name('withdrawals');
+    Route::post('withdrawals', [MemberPortalController::class, 'storeWithdrawal'])->name('withdrawals.store');
+    Route::get('loan-applications', [MemberPortalController::class, 'loanApplications'])->name('loan-applications');
+    Route::post('loan-applications', [MemberPortalController::class, 'storeLoanApplication'])->name('loan-applications.store');
+});
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+     Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
+     Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
+     Route::get('expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');
+     Route::put('expenses/{expense}', [ExpenseController::class, 'update'])->name('expenses.update');
+     Route::delete('expenses/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
+     Route::get('expenses/{expense}/receipt', [ExpenseController::class, 'receipt'])->name('expenses.receipt');
      Route::get('members/deleted', [MemberController::class, 'deleted'])->name('members.deleted');
      Route::post('members/{member}/restore', [MemberController::class, 'restore'])->withTrashed()->name('members.restore');
      Route::resource('members', MemberController::class);
@@ -29,6 +53,9 @@ Route::middleware('auth')->group(function () {
      Route::post('withdrawals', [WithdrawalController::class, 'store'])->name('withdrawals.store');
      Route::post('withdrawals/{withdrawal}/approve', [WithdrawalController::class, 'approve'])->name('withdrawals.approve');
      Route::post('withdrawals/{withdrawal}/reject', [WithdrawalController::class, 'reject'])->name('withdrawals.reject');
+     Route::get('loan-applications', [LoanApplicationController::class, 'index'])->name('loan-applications.index');
+     Route::post('loan-applications/{application}/approve', [LoanApplicationController::class, 'approve'])->name('loan-applications.approve');
+     Route::post('loan-applications/{application}/reject', [LoanApplicationController::class, 'reject'])->name('loan-applications.reject');
      Route::resource('posts', PostsController::class);
      Route::get('investments', [InvestmentController::class, 'index'])->name('investments.index');
      Route::get('investments/financial-entries', [FinancialEntryController::class, 'index'])->name('investments.financial-entries.index');
@@ -72,7 +99,6 @@ Route::middleware('auth')->group(function () {
      Route::put('investments/others/{other}', [OtherInvestmentController::class, 'update'])->name('investments.others.update');
      Route::delete('investments/others/{other}', [OtherInvestmentController::class, 'destroy'])->name('investments.others.destroy');
 });
-
 
 Auth::routes();
 

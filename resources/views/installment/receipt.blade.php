@@ -56,6 +56,7 @@
                         <tr>
                             <th scope="col">Installment due date</th>
                             <th scope="col">Installment amount</th>
+                            <th scope="col">Fine</th>
                             <th scope="col">Paid date</th>
                         </tr>
                     </thead>
@@ -64,13 +65,14 @@
                             <tr>
                                 <td>{{ $installment->deposit_date->format('M d, Y') }}</td>
                                 <td>{{ number_format((float) $installment->amount, 2) }}</td>
+                                <td>{{ number_format((float) $installment->fine_amount, 2) }}</td>
                                 <td>{{ $installment->paid_at->format('M d, Y') }}</td>
                             </tr>
                         @endforeach
                     </tbody>
                     <tfoot>
                         <tr>
-                            <th scope="row">Total paid</th>
+                            <th scope="row" colspan="2">Total paid (includes {{ number_format((float) $installmentPayment->fine_amount, 2) }} fine)</th>
                             <th>{{ number_format((float) $installmentPayment->total_amount, 2) }}</th>
                             <th></th>
                         </tr>

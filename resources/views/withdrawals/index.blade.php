@@ -151,24 +151,32 @@
                             <td>
                                 @can('edit members')
                                     @if ($withdrawal->status === 'pending')
-                                        <form method="POST" class="d-flex flex-wrap gap-1">
+                                        <form method="POST" action="{{ route('withdrawals.approve', $withdrawal) }}" class="d-flex flex-wrap gap-1 mb-1">
                                             @csrf
                                             <input
                                                 name="admin_note"
                                                 class="form-control form-control-sm"
-                                                placeholder="Optional note"
-                                                aria-label="Admin note for {{ $withdrawal->transaction_id }}"
+                                                placeholder="Optional approval note"
+                                                aria-label="Approval note for {{ $withdrawal->transaction_id }}"
                                             >
                                             <button
                                                 type="submit"
-                                                formaction="{{ route('withdrawals.approve', $withdrawal) }}"
                                                 class="btn btn-sm btn-success"
                                             >Approve</button>
+                                        </form>
+                                        <form method="POST" action="{{ route('withdrawals.reject', $withdrawal) }}" class="d-flex flex-wrap gap-1">
+                                            @csrf
+                                            <input
+                                                name="admin_note"
+                                                class="form-control form-control-sm"
+                                                placeholder="Reason required to cancel"
+                                                aria-label="Cancellation reason for {{ $withdrawal->transaction_id }}"
+                                                required
+                                            >
                                             <button
                                                 type="submit"
-                                                formaction="{{ route('withdrawals.reject', $withdrawal) }}"
                                                 class="btn btn-sm btn-outline-danger"
-                                            >Reject</button>
+                                            >Cancel</button>
                                         </form>
                                     @else
                                         <span class="text-muted">{{ $withdrawal->approver->name ?? '—' }}</span>

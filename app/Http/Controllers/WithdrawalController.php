@@ -73,10 +73,10 @@ class WithdrawalController extends Controller
     public function reject(Request $request, Withdrawal $withdrawal, WithdrawService $service)
     {
         $data = $request->validate([
-            'admin_note' => ['nullable', 'string', 'max:2000'],
+            'admin_note' => ['required', 'string', 'max:2000'],
         ]);
 
-        $service->reject($withdrawal, $request->user()->id, $data['admin_note'] ?? null);
+        $service->reject($withdrawal, $request->user()->id, $data['admin_note']);
 
         return back()->with('success', "Withdrawal {$withdrawal->transaction_id} rejected.");
     }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Installment;
 use App\Models\Member;
+use App\Models\Withdrawal;
 use Illuminate\Http\Request;
 use App\Services\InvestmentSavings;
 
@@ -18,6 +19,9 @@ class SavingsController extends Controller
     {
         $members = Member::withTrashed()
             ->withSum('installments', 'amount')
+            ->withSum([
+                'withdrawals as approved_withdrawals_sum_amount' => fn ($query) => $query->where('status', Withdrawal::APPROVED),
+            ], 'amount')
             ->withCount('installments')
             ->when($request->filled('search'), function ($query) use ($request) {
                 $search = $request->input('search');
@@ -31,7 +35,6 @@ class SavingsController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $totalSavings = Installment::sum('amount');
         $totalDeposits = Installment::count();
         $membersWithDeposits = Member::withTrashed()
             ->whereHas('installments')
@@ -40,6 +43,13 @@ class SavingsController extends Controller
         $investedAmount = $fund->investedAmount();
         $availableSavings = $fund->available();
         $totalSavings = $fund->fromMinorUnits($rawSavings);
+        $members->getCollection()->transform(function ($member) use ($fund) {
+            $deposits = $fund->toMinorUnits((string) ($member->installments_sum_amount ?? '0'));
+            $withdrawals = $fund->toMinorUnits((string) ($member->approved_withdrawals_sum_amount ?? '0'));
+            $member->current_savings = $fund->fromMinorUnits($deposits - $withdrawals);
+
+            return $member;
+        });
 
         return view('savings.index', compact(
             'members',

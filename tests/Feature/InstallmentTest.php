@@ -85,16 +85,23 @@ class InstallmentTest extends TestCase
         );
         $installment = $installments->firstOrFail();
         $this->assertSame('1250.50', $installment->amount);
+        $this->assertSame('25.01', $installment->fine_amount);
+        $this->assertSame(
+            ['25.01', '0.00', '0.00', '0.00', '0.00'],
+            $installments->map(fn (Installment $item) => $item->fine_amount)->all(),
+        );
         $this->assertSame('2026-11-18', $installment->paid_at->format('Y-m-d'));
         $payment = InstallmentPayment::firstOrFail();
-        $this->assertSame('6252.50', $payment->total_amount);
+        $this->assertSame('6277.51', $payment->total_amount);
+        $this->assertSame('25.01', $payment->fine_amount);
         $this->assertSame(5, $payment->installments_count);
         $this->assertSame(5, $payment->installments()->count());
         $paymentResponse->assertRedirect(route('installment-payments.receipt', $payment));
         $this->get(route('installment-payments.receipt', $payment))
             ->assertOk()
             ->assertSee($payment->receipt_no)
-            ->assertSee('6,252.50')
+            ->assertSee('6,277.51')
+            ->assertSee('25.01')
             ->assertSee('Nov 01, 2026')
             ->assertSee('Dec 01, 2026')
             ->assertSee('Mar 01, 2027');
@@ -103,6 +110,8 @@ class InstallmentTest extends TestCase
             ->assertOk()
             ->assertSee('6,252.50')
             ->assertSee('data-installment-amount="1250.50"', false)
+            ->assertSee('data-joining-date="2026-11-01"', false)
+            ->assertSee('2% fine is automatically added')
             ->assertSee('name="total_amount"', false)
             ->assertSee('value="2027-04-01"', false)
             ->assertSee('Input the right amount')
@@ -142,6 +151,37 @@ class InstallmentTest extends TestCase
             ->assertOk()
             ->assertSee('First member')
             ->assertSee('6,252.50');
+    }
+
+    public function test_overdue_installment_adds_a_two_percent_fine_to_the_payment_total(): void
+    {
+        $this->seed(RolePermissionSeeder::class);
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+        $this->actingAs($user);
+
+        $member = Member::create([
+            'name' => 'Irfan',
+            'email' => 'irfan@example.com',
+            'gender' => 0,
+            'joining_date' => '2026-06-01',
+            'installment_amount' => '1000.00',
+            'status' => 'active',
+        ]);
+
+        $this->post(route('members.installments.store', $member), [
+            'total_amount' => '1000.00',
+            'paid_at' => '2026-11-01',
+        ])->assertRedirect();
+
+        $installment = Installment::firstOrFail();
+        $payment = InstallmentPayment::firstOrFail();
+
+        $this->assertSame('1000.00', $installment->amount);
+        $this->assertSame('20.00', $installment->fine_amount);
+        $this->assertSame('1020.00', $payment->total_amount);
+        $this->assertSame('20.00', $payment->fine_amount);
+        $this->assertSame(2000, app(\App\Services\FinancialSummary::class)->totals()['fine']);
     }
 
     public function test_monthly_due_dates_keep_the_joining_day_across_short_months(): void

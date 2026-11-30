@@ -36,6 +36,11 @@ class Member extends Model
         return $this->hasMany(Installment::class);
     }
 
+    public function withdrawals(): HasMany
+    {
+        return $this->hasMany(Withdrawal::class);
+    }
+
     public function installmentPayments(): HasMany
     {
         return $this->hasMany(InstallmentPayment::class);

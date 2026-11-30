@@ -12,6 +12,7 @@ class InstallmentPayment extends Model
         'receipt_no',
         'total_amount',
         'installment_amount',
+        'fine_amount',
         'installments_count',
         'paid_at',
         'note',
@@ -22,6 +23,7 @@ class InstallmentPayment extends Model
         return [
             'total_amount' => 'decimal:2',
             'installment_amount' => 'decimal:2',
+            'fine_amount' => 'decimal:2',
             'installments_count' => 'integer',
             'paid_at' => 'date',
         ];

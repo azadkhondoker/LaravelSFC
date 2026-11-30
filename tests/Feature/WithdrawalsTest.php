@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Member;
 use App\Models\User;
 use App\Models\Withdrawal;
+use App\Services\FinancialSummary;
+use App\Services\InvestmentSavings;
 use App\Services\WithdrawService;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,6 +59,23 @@ class WithdrawalsTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(Withdrawal::APPROVED, $withdrawal->fresh()->status);
         $this->assertSame('700.00', $service->balance($member->id));
+        $this->assertSame(70000, app(InvestmentSavings::class)->available());
+        $this->assertSame(70000, app(FinancialSummary::class)->totals()['savings']);
+        $this->get(route('savings.index'))
+            ->assertOk()
+            ->assertSee('Total savings')
+            ->assertSee('700.00')
+            ->assertSee('Member savings balance')
+            ->assertSee('Current savings');
+        $this->get(route('members.show', $member))
+            ->assertOk()
+            ->assertSee('Current savings')
+            ->assertSee('700.00')
+            ->assertSee('Total withdrawn')
+            ->assertSee('300.25')
+            ->assertSee('Withdrawal history')
+            ->assertSee(now()->format('M d, Y'))
+            ->assertSee('Approved');
 
         $this->post(route('withdrawals.store'), [
             'member_id' => $member->id,
@@ -70,6 +89,10 @@ class WithdrawalsTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(Withdrawal::REJECTED, $pending->fresh()->status);
         $this->assertSame('700.00', $service->balance($member->id));
+        $this->get(route('members.show', $member))
+            ->assertOk()
+            ->assertSee('200.00')
+            ->assertSee('Rejected');
     }
 
     public function test_request_cannot_exceed_available_member_savings(): void

@@ -69,9 +69,15 @@
                             <li class="{{ request()->routeIs('savings.*') ? 'active' : '' }}">
                                 <a href="{{ route('savings.index') }}"><i class="ti-layout-sidebar-left"></i><span>Savings Amount</span></a>
                             </li>
+                            <li class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}">
+                                <a href="{{ route('expenses.index') }}"><i class="ti-receipt"></i><span>Expense</span></a>
+                            </li>
                             @can('view members')
                                 <li class="{{ request()->routeIs('withdrawals.*') ? 'active' : '' }}">
                                     <a href="{{ route('withdrawals.index') }}"><i class="ti-layout-sidebar-left"></i><span>Withdrawals</span></a>
+                                </li>
+                                <li class="{{ request()->routeIs('loan-applications.*') ? 'active' : '' }}">
+                                    <a href="{{ route('loan-applications.index') }}"><i class="ti-layout-sidebar-left"></i><span>Loan Requests</span></a>
                                 </li>
                             @endcan
                             <li class="{{ request()->routeIs('investments.*') ? 'active' : '' }}">
@@ -81,6 +87,7 @@
                                     <li class="{{ request()->routeIs('investments.clients.*') ? 'active' : '' }}"><a href="{{ route('investments.clients.index') }}">Loan clients</a></li>
                                     <li class="{{ request()->routeIs('investments.land.*') ? 'active' : '' }}"><a href="{{ route('investments.land.index') }}">Land</a></li>
                                     <li class="{{ request()->routeIs('investments.others.*') ? 'active' : '' }}"><a href="{{ route('investments.others.index') }}">Other investments</a></li>
+
                                 </ul>
                             </li>
                         </ul>
