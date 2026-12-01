@@ -16,6 +16,7 @@ use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\WithdrawalController;
 use App\Http\Controllers\MemberPortalController;
 use App\Http\Controllers\LoanApplicationController;
+use App\Http\Controllers\ProfitController;
 
 
 Route::get('member/login', [MemberPortalController::class, 'loginForm'])->name('member.login');
@@ -36,6 +37,7 @@ Route::prefix('member')->name('member.')->middleware('member.auth')->group(funct
 
 Route::middleware('auth')->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
+     Route::get('profits', [ProfitController::class, 'index'])->name('profits.index');
      Route::get('expenses', [ExpenseController::class, 'index'])->name('expenses.index');
      Route::post('expenses', [ExpenseController::class, 'store'])->name('expenses.store');
      Route::get('expenses/{expense}/edit', [ExpenseController::class, 'edit'])->name('expenses.edit');

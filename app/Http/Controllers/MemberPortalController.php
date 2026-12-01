@@ -6,7 +6,9 @@ use App\Models\LoanApplication;
 use App\Models\Member;
 use App\Models\posts;
 use App\Models\Withdrawal;
+use App\Services\ProfitDistribution;
 use App\Services\WithdrawService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -56,12 +58,32 @@ class MemberPortalController extends Controller
         return redirect()->route('member.login');
     }
 
-    public function dashboard(Request $request, WithdrawService $withdrawService)
+    public function dashboard(
+        Request $request,
+        WithdrawService $withdrawService,
+        ProfitDistribution $profitDistribution
+    )
     {
         $member = $this->member($request);
+        $validated = $request->validate([
+            'month' => ['nullable', 'integer', 'between:1,12'],
+            'year' => ['nullable', 'integer', 'min:1900', 'max:'.now()->year],
+        ]);
+        $profitMonth = (int) ($validated['month'] ?? now()->month);
+        $profitYear = (int) ($validated['year'] ?? now()->year);
+        $monthStart = CarbonImmutable::create($profitYear, $profitMonth, 1)->startOfDay();
+        $yearStart = CarbonImmutable::create($profitYear, 1, 1)->startOfDay();
+        $monthlyProfitDistribution = $profitDistribution->calculate($monthStart, $monthStart->endOfMonth());
+        $yearlyProfitDistribution = $profitDistribution->calculate($yearStart, $yearStart->endOfYear());
 
         return view('member-portal.dashboard', [
             'member' => $member,
+            'profitMonth' => $profitMonth,
+            'profitYear' => $profitYear,
+            'monthlyProfitDistribution' => $monthlyProfitDistribution,
+            'yearlyProfitDistribution' => $yearlyProfitDistribution,
+            'monthlyMemberShare' => collect($monthlyProfitDistribution['members'])->firstWhere('member_id', $member->id),
+            'yearlyMemberShare' => collect($yearlyProfitDistribution['members'])->firstWhere('member_id', $member->id),
             'totalDeposited' => $member->installments()->sum('amount'),
             'currentSavings' => $withdrawService->balance($member->id),
             'availableSavings' => $withdrawService->available($member->id),

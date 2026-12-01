@@ -72,6 +72,9 @@
                             <li class="{{ request()->routeIs('expenses.*') ? 'active' : '' }}">
                                 <a href="{{ route('expenses.index') }}"><i class="ti-receipt"></i><span>Expense</span></a>
                             </li>
+                            <li class="{{ request()->routeIs('profits.*') ? 'active' : '' }}">
+                                <a href="{{ route('profits.index') }}"><i class="ti-stats-up"></i><span>Profit distribution</span></a>
+                            </li>
                             @can('view members')
                                 <li class="{{ request()->routeIs('withdrawals.*') ? 'active' : '' }}">
                                     <a href="{{ route('withdrawals.index') }}"><i class="ti-layout-sidebar-left"></i><span>Withdrawals</span></a>
